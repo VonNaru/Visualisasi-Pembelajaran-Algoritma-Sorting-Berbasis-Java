@@ -1,0 +1,27 @@
+# Maven
+target/
+.m2/
+*.jar
+*.war
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.classpath
+*.project
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Database
+*.db
+SortingVisualizer/
+
+# Build
+out/
+build/
+
+# Logs
+*.log
