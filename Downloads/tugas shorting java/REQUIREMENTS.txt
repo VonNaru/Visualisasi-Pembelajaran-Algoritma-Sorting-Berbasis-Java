@@ -1,0 +1,620 @@
+================================================================================
+                    SORTING VISUALIZER - DETAILED REQUIREMENTS
+                         Java Desktop Application
+================================================================================
+
+PROJECT OVERVIEW:
+Build a complete sorting algorithm visualization application using JavaFX with
+database persistence, demonstrating OOP concepts, design patterns, and SOLID
+principles.
+
+================================================================================
+1. DEPENDENCIES (pom.xml)
+================================================================================
+- JavaFX 21.0.2 (modular setup for Windows)
+- SQLite JDBC 3.44.0.0 (database driver)
+- ORMLite Core 6.1 (ORM library)
+- ORMLite JDBC 6.1 (JDBC support for ORM)
+- JUnit 5 (testing - optional)
+- SLF4J + Logback (logging)
+- Maven plugins: maven-compiler, javafx-maven-plugin
+
+================================================================================
+2. ALGORITHM PACKAGE (com.sortingvisualizer.algorithm)
+================================================================================
+
+SortAlgorithm.java [INTERFACE]
+------------------------------
+Purpose: Define contract for all sorting algorithms (Strategy Pattern)
+Methods:
+  - void sort(int[] array)
+Annotations: @FunctionalInterface or regular interface
+
+BaseSort.java [ABSTRACT CLASS]
+------------------------------
+Implements: SortAlgorithm
+Purpose: Common functionality for all sorting algorithms (Inheritance)
+Attributes:
+  - protected int[] array
+  - protected long delayTime (delay between operations in ms)
+  - protected SwapCallback callback (for UI notifications)
+Methods:
+  - protected void swap(int i, int j)
+  - protected void notifySwap(int i, int j, boolean isComparing)
+  - abstract void sort(int[] array)
+
+BubbleSort.java [CONCRETE CLASS]
+---------------------------------
+Extends: BaseSort
+Purpose: Bubble sort implementation
+Implementation: Classic bubble sort with notifySwap() callbacks after each swap
+
+SelectionSort.java [CONCRETE CLASS]
+------------------------------------
+Extends: BaseSort
+Purpose: Selection sort implementation
+Implementation: Classic selection sort with notifySwap() callbacks
+
+QuickSort.java [CONCRETE CLASS]
+--------------------------------
+Extends: BaseSort
+Purpose: Quick sort implementation (with helper methods for partitioning)
+Implementation: Quick sort with notifySwap() callbacks and recursion
+
+SwapCallback.java [FUNCTIONAL INTERFACE]
+-----------------------------------------
+Purpose: Callback for UI updates when swaps occur
+Methods:
+  - void onSwap(int index1, int index2, boolean isComparing)
+
+================================================================================
+3. FACTORY PACKAGE (com.sortingvisualizer.factory)
+================================================================================
+
+AlgorithmType.java [ENUM]
+--------------------------
+Purpose: Define available sorting algorithms
+Values:
+  - BUBBLE_SORT
+  - SELECTION_SORT
+  - QUICK_SORT
+
+SortFactory.java [FACTORY CLASS]
+---------------------------------
+Purpose: Create algorithm instances based on type (Factory Pattern)
+Methods:
+  - public static SortAlgorithm createSorter(AlgorithmType type, int arraySize)
+  - Returns appropriate algorithm implementation
+  - Eliminates tight coupling between UI and algorithm classes
+
+================================================================================
+4. DECORATOR PACKAGE (com.sortingvisualizer.decorator)
+================================================================================
+
+SortLoggerDecorator.java [DECORATOR CLASS]
+-------------------------------------------
+Implements: SortAlgorithm
+Purpose: Wrap any SortAlgorithm to measure execution time (Decorator Pattern)
+Attributes:
+  - private SortAlgorithm wrappedAlgorithm (wrapped algorithm)
+  - private long startTime
+  - private long endTime
+  - private long executionTimeMs
+Methods:
+  - Constructor: SortLoggerDecorator(SortAlgorithm algorithm)
+  - void sort(int[] array)
+    * Records start time
+    * Calls wrappedAlgorithm.sort(array)
+    * Calculates execution time
+    * Does NOT modify original algorithm code
+  - long getExecutionTimeMs()
+  - String getAlgorithmName()
+
+================================================================================
+5. DATABASE PACKAGE (com.sortingvisualizer.database)
+================================================================================
+
+DatabaseManager.java [SINGLETON]
+---------------------------------
+Purpose: Manage database operations using ORM (ORMLite)
+Attributes:
+  - private static DatabaseManager instance
+  - private Dao<SimulationHistory, Long> dao
+  - private ConnectionSource connectionSource
+Methods:
+  - public static DatabaseManager getInstance()
+  - void initializeDatabase() throws SQLException
+  - void saveSimulation(SimulationHistory history) throws SQLException
+  - List<SimulationHistory> getAllSimulations() throws SQLException
+  - void deleteAllSimulations() throws SQLException
+  - void closeDatabase() throws IOException
+
+DatabaseConfig.java [CONFIGURATION CLASS]
+------------------------------------------
+Purpose: Store database configuration constants
+Constants:
+  - DATABASE_NAME = "sorting_visualizer.db"
+  - DATABASE_PATH = System.getProperty("user.home") + "/SortingVisualizer/"
+  - DATABASE_URL = "jdbc:sqlite:" + DATABASE_PATH + DATABASE_NAME
+  - Connection pool settings
+
+================================================================================
+6. MODEL PACKAGE (com.sortingvisualizer.model)
+================================================================================
+
+SimulationHistory.java [ORM ENTITY]
+------------------------------------
+Purpose: JPA/ORM entity for database persistence
+Annotations: @DatabaseTable(tableName = "simulation_history")
+Attributes:
+  - @DatabaseField(generatedId = true) Long id
+  - @DatabaseField(columnName = "algorithm_name") String algorithmName
+  - @DatabaseField(columnName = "array_size") int arraySize
+  - @DatabaseField(columnName = "execution_time_ms") long executionTimeMs
+  - @DatabaseField(columnName = "timestamp") LocalDateTime timestamp
+Methods:
+  - Default constructor (required for ORM)
+  - Full constructor with all parameters
+  - Getters & Setters for all attributes
+  - toString() for display in TableView
+
+================================================================================
+7. UI PACKAGE (com.sortingvisualizer.ui)
+================================================================================
+
+MainWindow.java [MAIN APPLICATION CLASS]
+------------------------------------------
+Extends: javafx.application.Application
+Purpose: Main window setup and layout
+Methods:
+  - void start(Stage stage)
+  - void setupUI()
+  - void initializeDatabase()
+  - main(String[] args)
+Layout:
+  - Root: BorderPane
+    * Top: Title label "Sorting Visualizer"
+    * Center: SortingVisualizer component
+    * Left: ControlPanel component
+    * Bottom: HistoryPanel component
+
+SortingVisualizer.java [VISUALIZATION COMPONENT]
+--------------------------------------------------
+Extends: javafx.scene.layout.Pane
+Purpose: Display array as Rectangle bars with animations
+Attributes:
+  - List<Rectangle> bars
+  - HBox barContainer
+  - int arraySize
+  - int[] currentArray
+  - int animationDelay
+Methods:
+  - void initialize(int[] array)
+  - void updateBar(int index, int value)
+  - void setBarColor(int index, Color color)
+  - void animateSwap(int index1, int index2)
+  - void resetVisualization()
+  - Rectangle getBar(int index)
+Visual Design:
+  - Each bar is a Rectangle with width = containerWidth/arraySize
+  - Height proportional to array value
+  - Colors: Blue (normal), Yellow (comparing), Green (sorted)
+
+ControlPanel.java [CONTROL COMPONENT]
+--------------------------------------
+Extends: javafx.scene.layout.VBox
+Purpose: User input controls
+UI Elements:
+  - Label: "Jumlah Data"
+  - Spinner<Integer>: arraySize (min: 10, max: 500, initial: 50)
+  - Label: "Algoritma"
+  - ComboBox<AlgorithmType>: algorithm selection
+  - Label: "Kecepatan Animasi (ms)"
+  - Slider: animationSpeed (min: 100, max: 1000, initial: 500)
+  - Button: "Mulai" (Start sorting)
+  - Button: "Reset"
+  - Label: statusLabel (status messages)
+Methods:
+  - int getArraySize()
+  - AlgorithmType getSelectedAlgorithm()
+  - int getAnimationDelay()
+  - void setStartButtonListener(EventHandler<ActionEvent>)
+  - void setResetButtonListener(EventHandler<ActionEvent>)
+  - void setStatusText(String text)
+  - void disableControls()
+  - void enableControls()
+
+HistoryPanel.java [HISTORY DISPLAY COMPONENT]
+-----------------------------------------------
+Extends: javafx.scene.layout.BorderPane
+Purpose: Display simulation history in table format
+UI Elements:
+  - Label: "Riwayat Simulasi"
+  - TableView with columns:
+    * Column 1: Algoritma (String)
+    * Column 2: Jumlah Data (Integer)
+    * Column 3: Waktu Eksekusi (Long) in milliseconds
+    * Column 4: Waktu (LocalDateTime)
+  - Button: "Hapus Semua" (Clear all records)
+Methods:
+  - void loadHistoryFromDatabase()
+  - void addHistoryRecord(SimulationHistory record)
+  - void refreshTable()
+  - void clearAllHistory()
+
+SortingController.java [ORCHESTRATOR/COORDINATOR]
+---------------------------------------------------
+Purpose: Orchestrate entire sorting flow
+Attributes:
+  - SortingVisualizer visualizer
+  - ControlPanel controlPanel
+  - HistoryPanel historyPanel
+  - DatabaseManager dbManager
+  - volatile boolean isSorting
+  - Thread sortingThread
+Methods:
+  - void startSorting()
+    * Get parameters from controlPanel
+    * Generate random array via ArrayGenerator
+    * Create algorithm via SortFactory
+    * Wrap with SortLoggerDecorator
+    * Set up swap callback to update visualizer
+    * Run sort on separate thread or async
+    * Save result to database
+    * Update HistoryPanel
+  - void handleSwap(int i, int j, boolean isComparing)
+    * Update visualizer bar colors
+    * Trigger animation
+  - void handleSortComplete()
+    * Color all bars green
+    * Enable controls
+    * Update status text
+  - void resetSorting()
+    * Stop current sort if running
+    * Clear visualization
+    * Generate new random array
+
+================================================================================
+8. ROOT PACKAGE (com.sortingvisualizer)
+================================================================================
+
+SortingVisualizerApp.java [ENTRY POINT]
+----------------------------------------
+Purpose: Main entry point for application
+Methods:
+  - main(String[] args)
+    * Calls MainWindow.main(args)
+
+================================================================================
+9. SUPPORT/UTILITY CLASSES
+================================================================================
+
+ArrayGenerator.java [UTILITY]
+------------------------------
+Purpose: Generate random arrays
+Methods:
+  - public static int[] generateRandomArray(int size)
+    * Returns array with random integers from 1 to size
+
+ColorPalette.java [CONSTANTS]
+------------------------------
+Purpose: Define colors used in visualization
+Constants:
+  - Color NORMAL_COLOR = Color.web("#3498db") (blue)
+  - Color COMPARING_COLOR = Color.web("#f39c12") (orange/yellow)
+  - Color SORTED_COLOR = Color.web("#2ecc71") (green)
+  - Color BACKGROUND_COLOR = Color.web("#ecf0f1") (light gray)
+
+Constants.java [CONFIGURATION]
+------------------------------
+Purpose: Application-wide constants
+Constants:
+  - int MIN_ARRAY_SIZE = 10
+  - int MAX_ARRAY_SIZE = 500
+  - int DEFAULT_ARRAY_SIZE = 50
+  - long MIN_DELAY_MS = 100
+  - long MAX_DELAY_MS = 1000
+  - long DEFAULT_DELAY_MS = 500
+  - String DATABASE_NAME = "sorting_visualizer.db"
+
+================================================================================
+10. CONFIGURATION FILES
+================================================================================
+
+pom.xml [MAVEN CONFIGURATION]
+-----------------------------
+- Project name: sorting-visualizer
+- Version: 1.0.0
+- Java version: 17+
+- Dependencies as listed above
+- Build plugins for JavaFX and compilation
+- Package configuration (jar or exe)
+
+application.properties [APPLICATION CONFIG] (optional)
+-------------------------------------------------------
+- database.path
+- animation.default-speed
+- ui.theme
+
+================================================================================
+11. DOCUMENTATION FILES
+================================================================================
+
+ClassDiagram.txt or ClassDiagram.puml
+--------------------------------------
+Show:
+  - SortAlgorithm interface
+  - BaseSort abstract class
+  - BubbleSort, SelectionSort, QuickSort concrete classes
+  - SortFactory creating instances
+  - SortLoggerDecorator wrapping algorithm
+  - SimulationHistory entity
+  - Controller coordinates all components
+
+SequenceDiagram.txt or SequenceDiagram.puml
+---------------------------------------------
+Flow:
+  1. User clicks "Mulai" button
+  2. SortingController.startSorting() called
+  3. Get array size, algorithm type, animation delay from ControlPanel
+  4. Generate random array via ArrayGenerator
+  5. Call SortFactory.createSorter(type, size)
+  6. Factory returns algorithm instance
+  7. Wrap algorithm with SortLoggerDecorator
+  8. Set swap callback on decorator
+  9. Call decorator.sort(array)
+  10. Each swap triggers callback -> SortingController.handleSwap()
+  11. Controller updates visualizer with animation
+  12. Sort completes -> Decorator calculates execution time
+  13. Decorator result saved to database via DatabaseManager
+  14. HistoryPanel refreshes with new record
+
+README.md [PROJECT DOCUMENTATION]
+----------------------------------
+- Project description
+- Build instructions (mvn clean package)
+- Run instructions (mvn javafx:run or java -jar)
+- Features list
+- Screenshots/GIFs
+- How to add new algorithms (demonstrates OCP)
+
+================================================================================
+12. DIRECTORY STRUCTURE
+================================================================================
+
+SortingVisualizer/
+├── pom.xml                          [Maven configuration]
+├── README.md                         [Project documentation]
+├── REQUIREMENTS.txt                  [This file]
+│
+├── src/
+│   ├── main/
+│   │   ├── java/com/sortingvisualizer/
+│   │   │   ├── SortingVisualizerApp.java
+│   │   │   │
+│   │   │   ├── algorithm/
+│   │   │   │   ├── SortAlgorithm.java
+│   │   │   │   ├── BaseSort.java
+│   │   │   │   ├── BubbleSort.java
+│   │   │   │   ├── SelectionSort.java
+│   │   │   │   ├── QuickSort.java
+│   │   │   │   └── SwapCallback.java
+│   │   │   │
+│   │   │   ├── factory/
+│   │   │   │   ├── AlgorithmType.java
+│   │   │   │   └── SortFactory.java
+│   │   │   │
+│   │   │   ├── decorator/
+│   │   │   │   └── SortLoggerDecorator.java
+│   │   │   │
+│   │   │   ├── database/
+│   │   │   │   ├── DatabaseManager.java
+│   │   │   │   └── DatabaseConfig.java
+│   │   │   │
+│   │   │   ├── model/
+│   │   │   │   └── SimulationHistory.java
+│   │   │   │
+│   │   │   ├── ui/
+│   │   │   │   ├── MainWindow.java
+│   │   │   │   ├── SortingVisualizer.java
+│   │   │   │   ├── ControlPanel.java
+│   │   │   │   ├── HistoryPanel.java
+│   │   │   │   └── SortingController.java
+│   │   │   │
+│   │   │   └── util/
+│   │   │       ├── ArrayGenerator.java
+│   │   │       ├── ColorPalette.java
+│   │   │       └── Constants.java
+│   │   │
+│   │   └── resources/
+│   │       ├── application.properties
+│   │       └── logback.xml
+│   │
+│   └── test/
+│       └── java/com/sortingvisualizer/
+│           ├── algorithm/
+│           │   ├── BubbleSortTest.java
+│           │   ├── SelectionSortTest.java
+│           │   └── QuickSortTest.java
+│           └── factory/
+│               └── SortFactoryTest.java
+│
+├── docs/
+│   ├── ClassDiagram.txt
+│   ├── ClassDiagram.puml
+│   ├── SequenceDiagram.txt
+│   ├── SequenceDiagram.puml
+│   ├── README.md
+│   └── ARCHITECTURE.md
+│
+└── target/
+    └── [compiled classes, JAR file after mvn clean package]
+
+================================================================================
+13. RUBRIC COVERAGE SUMMARY
+================================================================================
+
+OOP CONCEPTS (18%)
+✓ Classes & Objects: All classes instantiate objects
+✓ Attributes & Methods: All classes have clear attributes and methods
+✓ Interface: SortAlgorithm interface defines contract
+✓ Inheritance: BaseSort extends and all algorithms extend BaseSort
+✓ Polymorphism: All algorithms used through SortAlgorithm interface
+
+DESIGN PATTERNS (9%)
+✓ Factory Pattern: SortFactory creates algorithm instances
+✓ Strategy Pattern: SortAlgorithm is strategy interface
+✓ Decorator Pattern: SortLoggerDecorator wraps algorithm for timing
+
+SOLID PRINCIPLES (4%)
+✓ Open/Closed Principle: Easy to add new algorithms without modifying existing
+✓ Single Responsibility: Each class has one clear purpose
+✓ Dependency Inversion: Depend on SortAlgorithm interface, not concrete classes
+
+DATABASE & ORM (11%)
+✓ ORM: ORMLite for object-relational mapping
+✓ SQLite: Persistent storage of simulation history
+✓ CRUD: Create (save), Read (load), Delete (clear history)
+✓ Entity: SimulationHistory with proper annotations
+✓ UI Integration: HistoryPanel displays all records
+
+JAVAFX (8%)
+✓ Rectangles: Bar visualization in HBox
+✓ Colors: Visual feedback (comparing, sorted, normal)
+✓ Animation: TranslateTransition for swaps, Timeline for delays
+✓ Controls: UI components (spinner, combo box, slider, buttons)
+✓ TableView: Display history with multiple columns
+
+MAVEN & DEPENDENCIES (5%)
+✓ pom.xml: All dependencies configured
+✓ Build: Maven plugins for compilation and packaging
+✓ Dependency Management: JavaFX, SQLite, ORMLite properly declared
+
+DOCUMENTATION (5%)
+✓ Class Diagram: Shows inheritance and composition
+✓ Sequence Diagram: Shows execution flow from user action to database
+✓ Comments: Code comments explaining design patterns
+✓ README: Build and run instructions
+
+TOTAL: 60% of rubric = All requirements covered
+
+================================================================================
+14. DEVELOPMENT WORKFLOW
+================================================================================
+
+Phase 1: Setup
+  - Create pom.xml with all dependencies
+  - Configure Maven project structure
+
+Phase 2: Core Classes
+  - Create algorithm package (OOP foundation)
+  - Create factory and decorator (design patterns)
+
+Phase 3: Database
+  - Create model and database manager
+  - Initialize SQLite
+
+Phase 4: UI Framework
+  - Create UI components (independent, can be developed in parallel)
+  - Create controller to coordinate
+
+Phase 5: Integration
+  - Connect UI to algorithms
+  - Connect algorithms to database
+  - Test full flow
+
+Phase 6: Polish & Documentation
+  - Create diagrams
+  - Add code comments
+  - Write README
+
+================================================================================
+15. TESTING CHECKLIST
+================================================================================
+
+Algorithm Tests:
+  - [ ] BubbleSort correctly sorts random array
+  - [ ] SelectionSort correctly sorts random array
+  - [ ] QuickSort correctly sorts random array
+  - [ ] All algorithms trigger callbacks correctly
+
+Factory Tests:
+  - [ ] Factory creates correct algorithm type
+  - [ ] Factory throws exception for invalid type
+
+Decorator Tests:
+  - [ ] Decorator correctly measures execution time
+  - [ ] Decorator preserves algorithm behavior
+  - [ ] Decorator can be nested (if needed)
+
+Database Tests:
+  - [ ] Database initializes successfully
+  - [ ] Records save correctly
+  - [ ] Records load correctly
+  - [ ] Clear history removes all records
+
+UI Tests:
+  - [ ] Visualization displays all bars
+  - [ ] Animation is smooth and visible
+  - [ ] Control panel enables/disables correctly
+  - [ ] History panel updates after sorting
+
+Integration Tests:
+  - [ ] Full flow: Click "Mulai" -> Sort -> Save -> Display history
+  - [ ] Multiple sorts display all results in history
+  - [ ] Clear history removes all records
+
+================================================================================
+TOTAL FILES TO CREATE: 25 files (code + config + docs)
+ESTIMATED LINES OF CODE: 2000-3000 lines
+ESTIMATED BUILD TIME: 5-10 minutes with Maven
+================================================================================
+
+QUICK REFERENCE - CLASS LIST
+
+CORE ALGORITHM CLASSES (6):
+  1. SortAlgorithm.java (interface)
+  2. BaseSort.java (abstract)
+  3. BubbleSort.java
+  4. SelectionSort.java
+  5. QuickSort.java
+  6. SwapCallback.java (functional interface)
+
+DESIGN PATTERN CLASSES (3):
+  7. SortFactory.java (Factory)
+  8. AlgorithmType.java (enum)
+  9. SortLoggerDecorator.java (Decorator)
+
+DATABASE CLASSES (2):
+  10. DatabaseManager.java (Singleton)
+  11. DatabaseConfig.java
+
+DATA MODEL (1):
+  12. SimulationHistory.java (ORM entity)
+
+UI CLASSES (5):
+  13. MainWindow.java (main application)
+  14. SortingVisualizer.java (visualization component)
+  15. ControlPanel.java (control component)
+  16. HistoryPanel.java (history display)
+  17. SortingController.java (orchestrator)
+
+UTILITY CLASSES (3):
+  18. ArrayGenerator.java
+  19. ColorPalette.java
+  20. Constants.java
+
+ENTRY POINT (1):
+  21. SortingVisualizerApp.java
+
+CONFIGURATION (2):
+  22. pom.xml
+  23. hibernate.cfg.xml atau ORMLite config
+
+DOCUMENTATION (2):
+  24. ClassDiagram.puml
+  25. SequenceDiagram.puml
+
+================================================================================
+END OF REQUIREMENTS DOCUMENT
+================================================================================
